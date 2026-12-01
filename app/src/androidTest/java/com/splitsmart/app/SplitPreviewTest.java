@@ -73,7 +73,6 @@ public class SplitPreviewTest extends EspressoTestBase {
     private void chooseSplitMethod(ActivityScenario<CreateExpenseActivity> scenario, SplitMethod method) {
         scenario.onActivity(activity -> {
             Spinner spinner = activity.findViewById(R.id.spSplitMethod);
-            ViewGroup splitValues = activity.findViewById(R.id.llSplitValues);
             int position = method.ordinal();
             spinner.setSelection(position);
             if (spinner.getOnItemSelectedListener() != null) {

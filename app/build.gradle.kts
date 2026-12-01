@@ -1,7 +1,19 @@
+import org.gradle.testing.jacoco.tasks.JacocoReport
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
+    jacoco
 }
+
+// Address of the receipt server (worker/). local.properties overrides gradle.properties for local tests.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val receiptApiUrl = (localProperties.getProperty("receiptApiUrl")
+    ?: providers.gradleProperty("receiptApiUrl").getOrElse("")).trim().trimEnd('/')
 
 android {
     namespace = "com.splitsmart.app"
@@ -13,6 +25,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "RECEIPT_API_URL", "\"$receiptApiUrl\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +46,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 
@@ -56,6 +70,8 @@ dependencies {
     implementation(libs.espresso.idling.resource)
 
     testImplementation(libs.junit)
+    // android.jar only stubs org.json in local unit tests.
+    testImplementation("org.json:json:20240303")
 
     // Black-box (instrumented) tests in app/src/androidTest
     androidTestImplementation(libs.androidx.test.ext.junit)
@@ -63,4 +79,24 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.espresso.intents)
+}
+
+// Local JUnit coverage for the business layer. No emulator or Firebase account is needed.
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+tasks.register<JacocoReport>("businessCoverageReport") {
+    dependsOn("testDebugUnitTest")
+    executionData(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
+    sourceDirectories.setFrom(files("src/main/java"))
+    classDirectories.setFrom(fileTree(layout.buildDirectory.dir(
+        "intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        include("com/splitsmart/app/business/**")
+    })
+    reports {
+        html.required.set(true)
+        xml.required.set(true)
+        csv.required.set(true)
+    }
 }
